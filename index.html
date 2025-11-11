@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI私人聊天</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  
+  <!-- 配置Tailwind自定义颜色 -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#f8f9fa',
+            secondary: '#e9ecef',
+            accent: '#4dabf7',
+          },
+        },
+      }
+    }
+  </script>
+  
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .content-auto {
+        content-visibility: auto;
+      }
+      .scrollbar-hide {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+      }
+      .scrollbar-hide::-webkit-scrollbar {
+        display: none;
+      }
+      .typing-indicator {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        height: 20px;
+      }
+      .typing-indicator span {
+        width: 6px;
+        height: 6px;
+        background-color: #6c757d;
+        border-radius: 50%;
+        animation: typing 1.4s infinite ease-in-out both;
+      }
+      .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+      .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+      @keyframes typing {
+        0%, 80%, 100% { transform: scale(0); }
+        40% { transform: scale(1); }
+      }
+    }
+  </style>
+</head>
+<body class="bg-gray-50 font-sans text-gray-800 min-h-screen flex flex-col">
+  <!-- 头部 -->
+  <header class="bg-white border-b border-gray-200 py-3 px-4 shadow-sm">
+    <div class="container mx-auto flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-full bg-accent flex items-center justify-center text-white">
+          <i class="fa fa-robot"></i>
+        </div>
+        <h1 class="text-xl font-medium">AI私人聊天</h1>
+      </div>
+      <div class="flex items-center space-x-4">
+        <button id="clearBtn" class="text-gray-500 hover:text-gray-700 transition-colors p-2 rounded-full hover:bg-gray-100">
+          <i class="fa fa-trash-o"></i>
+        </button>
+        <div class="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center">
+          <i class="fa fa-user text-gray-500"></i>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主要聊天区域 -->
+  <main class="flex-grow container mx-auto px-4 py-6 max-w-2xl">
+    <div id="chatContainer" class="bg-white rounded-lg shadow-sm border border-gray-200 h-[calc(100vh-180px)] flex flex-col overflow-hidden">
+      <!-- 聊天记录区域 -->
+      <div id="messages" class="flex-grow p-4 overflow-y-auto scrollbar-hide space-y-4">
+        <!-- 消息会通过JavaScript动态添加到这里 -->
+        <div class="text-center text-gray-400 text-sm py-2">
+          今天
+        </div>
+        <div class="flex justify-start">
+          <div class="max-w-[70%] px-4 py-2 rounded-2xl bg-gray-100 text-gray-800">
+            你好！有什么我可以帮助你的吗？
+          </div>
+        </div>
+      </div>
+      
+      <!-- 输入区域 -->
+      <div class="border-t border-gray-200 p-3">
+        <form id="messageForm" class="flex space-x-2">
+          <input 
+            type="text" 
+            id="messageInput" 
+            placeholder="输入消息..." 
+            class="flex-grow px-4 py-2 rounded-full border border-gray-200 focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent transition-all"
+            autocomplete="off"
+          >
+          <button 
+            type="submit" 
+            class="bg-accent text-white p-2 rounded-full hover:bg-blue-500 transition-colors"
+          >
+            <i class="fa fa-paper-plane"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <!-- 页脚 -->
+  <footer class="bg-white border-t border-gray-200 py-3 px-4 text-center text-gray-500 text-sm">
+    <p>AI私人聊天 &copy; 2023</p>
+  </footer>
+
+  <script>
+    // 获取DOM元素
+    const messageForm = document.getElementById('messageForm');
+    const messageInput = document.getElementById('messageInput');
+    const messagesContainer = document.getElementById('messages');
+    const clearBtn = document.getElementById('clearBtn');
+    
+    // AI回复的主题和内容模板
+    const aiTopics = [
+      {
+        keywords: ['你好', '嗨', '哈喽', '早', '午', '晚'],
+        responses: [
+          '你好！很高兴见到你。',
+          '嗨！今天过得怎么样？',
+          '哈喽！有什么想聊的吗？',
+          '你好呀！最近还好吗？'
+        ]
+      },
+      {
+        keywords: ['天气', '下雨', '晴天', '冷', '热'],
+        responses: [
+          '今天的天气看起来不错呢。',
+          '天气预报说明天可能会下雨。',
+          '最近温度变化挺大的，注意保暖。',
+          '我挺喜欢这样的天气，不冷不热刚刚好。',
+          '下雨天适合待在家里看看书，听听音乐。',
+          '这么热的天，记得多喝水。'
+        ]
+      },
+      {
+        keywords: ['工作', '上班', '加班', '项目'],
+        responses: [
+          '工作很忙吗？要注意休息哦。',
+          '我理解加班的辛苦，尽量调整好状态吧。',
+          '你的项目进展怎么样了？顺利吗？',
+          '工作再忙也要记得放松，保持效率更重要。',
+          '有没有什么工作上的问题想聊聊？'
+        ]
+      },
+      {
+        keywords: ['学习', '学校', '考试', '作业'],
+        responses: [
+          '学习虽然辛苦，但收获会很大的。',
+          '考试前要好好复习，也要保证休息。',
+          '作业多的时候可以制定一个小计划，分步完成。',
+          '你最喜欢哪个学科？',
+          '学习遇到困难的话，不要怕问别人。'
+        ]
+      },
+      {
+        keywords: ['电影', '音乐', '游戏', '书', '娱乐'],
+        responses: [
+          '最近有什么好看的电影推荐吗？',
+          '我最近听到一首不错的歌，你喜欢什么类型的音乐？',
+          '你平时喜欢玩什么游戏？',
+          '读书是个好习惯，能让人平静下来。',
+          '适当的娱乐可以放松心情，提高效率。'
+        ]
+      }
+    ];
+    
+    // 通用回复，当没有匹配到关键词时使用
+    const generalResponses = [
+      '我明白了，你继续说。',
+      '很有趣，能多告诉我一些吗？',
+      '你的想法很有意思。',
+      '嗯，我理解你的意思。',
+      '原来是这样啊。',
+      '那你接下来打算怎么做呢？',
+      '这确实是个值得思考的问题。',
+      '我也有类似的感受。',
+      '你说得有道理。',
+      '可以再详细说说吗？'
+    ];
+    
+    // 加载本地存储的消息
+    function loadMessages() {
+      const savedMessages = localStorage.getItem('aiChatMessages');
+      if (savedMessages) {
+        messagesContainer.innerHTML = savedMessages;
+        scrollToBottom();
+      }
+    }
+    
+    // 保存消息到本地存储
+    function saveMessages() {
+      localStorage.setItem('aiChatMessages', messagesContainer.innerHTML);
+    }
+    
+    // 添加消息到聊天窗口
+    function addMessage(text, isSentByUser = true) {
+      // 创建消息元素
+      const messageDiv = document.createElement('div');
+      messageDiv.className = `flex ${isSentByUser ? 'justify-end' : 'justify-start'}`;
+      
+      // 消息气泡
+      const bubbleDiv = document.createElement('div');
+      bubbleDiv.className = `max-w-[70%] px-4 py-2 rounded-2xl ${
+        isSentByUser 
+          ? 'bg-accent text-white' 
+          : 'bg-gray-100 text-gray-800'
+      }`;
+      
+      bubbleDiv.textContent = text;
+      messageDiv.appendChild(bubbleDiv);
+      messagesContainer.appendChild(messageDiv);
+      
+      // 滚动到底部
+      scrollToBottom();
+      
+      // 保存消息
+      saveMessages();
+    }
+    
+    // 显示"正在输入"状态
+    function showTypingIndicator() {
+      const typingDiv = document.createElement('div');
+      typingDiv.id = 'typingIndicator';
+      typingDiv.className = 'flex justify-start';
+      
+      const bubbleDiv = document.createElement('div');
+      bubbleDiv.className = 'max-w-[70%] px-4 py-2 rounded-2xl bg-gray-100 text-gray-800';
+      
+      const indicator = document.createElement('div');
+      indicator.className = 'typing-indicator';
+      indicator.innerHTML = '<span></span><span></span><span></span>';
+      
+      bubbleDiv.appendChild(indicator);
+      typingDiv.appendChild(bubbleDiv);
+      messagesContainer.appendChild(typingDiv);
+      
+      scrollToBottom();
+    }
+    
+    // 移除"正在输入"状态
+    function removeTypingIndicator() {
+      const indicator = document.getElementById('typingIndicator');
+      if (indicator) {
+        indicator.remove();
+      }
+    }
+    
+    // 滚动到最新消息
+    function scrollToBottom() {
+      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+    
+    // 根据输入内容生成AI回复
+    function generateAiResponse(inputText) {
+      const lowerText = inputText.toLowerCase();
+      let possibleResponses = [];
+      
+      // 查找匹配的主题
+      for (const topic of aiTopics) {
+        for (const keyword of topic.keywords) {
+          if (lowerText.includes(keyword)) {
+            possibleResponses = [...possibleResponses, ...topic.responses];
+            break; // 每个主题只添加一次
+          }
+        }
+      }
+      
+      // 如果没有找到匹配的主题，使用通用回复
+      if (possibleResponses.length === 0) {
+        possibleResponses = generalResponses;
+      }
+      
+      // 随机选择一个回复
+      const randomIndex = Math.floor(Math.random() * possibleResponses.length);
+      return possibleResponses[randomIndex];
+    }
+    
+    // AI回复逻辑 - 会随机生成1-3条回复
+    function aiReply(inputText) {
+      // 随机决定回复数量（1-3条）
+      const replyCount = Math.floor(Math.random() * 3) + 1;
+      
+      // 显示正在输入状态
+      showTypingIndicator();
+      
+      // 第一条回复延迟
+      const firstDelay = 800 + Math.random() * 1200;
+      
+      setTimeout(() => {
+        removeTypingIndicator();
+        
+        // 添加第一条回复
+        const firstReply = generateAiResponse(inputText);
+        addMessage(firstReply, false);
+        
+        // 如果有更多回复，依次添加
+        for (let i = 1; i < replyCount; i++) {
+          setTimeout(() => {
+            const nextReply = generateAiResponse(inputText);
+            addMessage(nextReply, false);
+          }, 1000 * i); // 每条回复间隔1秒
+        }
+      }, firstDelay);
+    }
+    
+    // 清空聊天记录
+    function clearChat() {
+      if (confirm('确定要清空聊天记录吗？')) {
+        // 保留日期标记
+        const dateDiv = document.createElement('div');
+        dateDiv.className = 'text-center text-gray-400 text-sm py-2';
+        dateDiv.textContent = '今天';
+        
+        // 添加初始消息
+        const initialMessage = document.createElement('div');
+        initialMessage.className = 'flex justify-start';
+        initialMessage.innerHTML = `
+          <div class="max-w-[70%] px-4 py-2 rounded-2xl bg-gray-100 text-gray-800">
+            你好！有什么我可以帮助你的吗？
+          </div>
+        `;
+        
+        messagesContainer.innerHTML = '';
+        messagesContainer.appendChild(dateDiv);
+        messagesContainer.appendChild(initialMessage);
+        localStorage.removeItem('aiChatMessages');
+      }
+    }
+    
+    // 表单提交事件
+    messageForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const message = messageInput.value.trim();
+      
+      if (message) {
+        addMessage(message, true);
+        messageInput.value = '';
+        aiReply(message); // 触发AI回复
+      }
+    });
+    
+    // 清空按钮事件
+    clearBtn.addEventListener('click', clearChat);
+    
+    // 按Enter发送消息，Shift+Enter换行
+    messageInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        messageForm.dispatchEvent(new Event('submit'));
+      }
+    });
+    
+    // 页面加载时加载消息
+    window.addEventListener('load', loadMessages);
+  </script>
+</body>
+</html>
